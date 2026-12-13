@@ -6,7 +6,10 @@
 // ("module was compiled with an incompatible version of Kotlin"). Verificado
 // em 13/12/2026 com kotlinc 2.0.21 (falha) e 2.4.21 (compila).
 plugins {
-    id("com.android.library") version "8.9.2"
+    // Extensões do Komikku/Mihon são instaladas como APK: precisa ser
+    // application (não library — library gera só AAR e o upload não achava
+    // APK nenhuma, run #3 do Actions em 13/12/2026).
+    id("com.android.application") version "8.9.2"
     id("org.jetbrains.kotlin.android") version "2.4.21"
     id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21"
 }
@@ -16,10 +19,13 @@ android {
     compileSdk = 34
 
     defaultConfig {
+        applicationId = "eu.kanade.tachiyomi.extension.pt.multifontes"
         minSdk = 26
-        // Nota: módulo library não aceita targetSdk/versionCode/versionName
-        // no defaultConfig (AGP 8.9 / Kotlin 2.4) — removidos em 13/12/2026
-        // após falha do build no GitHub Actions.
+        targetSdk = 34
+        // Versionamento da extensão (mudar a cada lançamento):
+        // versionCode 1, versionName "1.6.1" (lib 1.6 + ext 1)
+        versionCode = 1
+        versionName = "1.6.1"
     }
 
     compileOptions {

@@ -23,9 +23,9 @@ android {
         minSdk = 26
         targetSdk = 34
         // Versionamento da extensão (mudar a cada lançamento):
-        // versionCode 2, versionName "1.6.2" (lib 1.6 + ext 2: + Manhastro)
-        versionCode = 2
-        versionName = "1.6.2"
+        // versionCode 3, versionName "1.6.3" (lib 1.6 + ext 3: + Animes Online)
+        versionCode = 3
+        versionName = "1.6.3"
     }
 
     compileOptions {

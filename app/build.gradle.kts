@@ -18,6 +18,26 @@ android {
     namespace = "eu.kanade.tachiyomi.extension.pt.multifontes"
     compileSdk = 34
 
+    // Assinatura FIXA: cada build do GitHub Actions gerava um debug.keystore
+    // novo (runner efêmero) e a APK saía com certificado diferente — o
+    // Android/Komikku recusava atualizar (assinatura diferente) e a fonte
+    // nova "não aparecia". O keystore está em debug.keystore.b64 (base64,
+    // repositório privado) e o workflow o decodifica antes do build.
+    signingConfigs {
+        create("debug") {
+            storeFile = file("../debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     defaultConfig {
         applicationId = "eu.kanade.tachiyomi.extension.pt.multifontes"
         minSdk = 26

@@ -1,4 +1,59 @@
-# Relatório de build — MultiFontes / MangaFlix (13/12/2026)
+# Relatório de build — MultiFontes / MangaFlix + Manhastro (13/12/2026)
+
+## Manhastro — migrado para a lib 1.6 (13/12/2026, versão 1.6.2)
+
+- `Manhastro.kt` + `ManhastroDto.kt` (novos, em `app/src/main/...`):
+  reescritos do zero para a **API própria do site**
+  (`https://api.manhastro.net`) — o site deixou de ser WordPress/Madara
+  (os seletores antigos em `disabled-sources/Manhastro.kt` não servem) e
+  hoje é uma SPA React; os endpoints foram lidos no bundle JS do site
+  (`/assets/main-*.js`, `/assets/index-*.js`) e confirmados com respostas
+  reais, sem login e sem bloqueio (curl recebe 200 direto).
+- `MultiFontesFactory` regista agora MangaFlix + Manhastro.
+- `versionCode` 1 → 2, `versionName` "1.6.1" → "1.6.2".
+- **Verificação feita aqui (13/12/2026), sem Android SDK:**
+  1. `kotlinc 2.4.21` compilou `MangaFlix.kt` + `MangaFlixDto.kt` +
+     `Manhastro.kt` + `ManhastroDto.kt` + `MultiFontesFactory.kt`
+     contra a extensions-lib 1.6 real (AAR do JitPack), android.jar de
+     stubs, OkHttp 4.12.0 e kotlinx-serialization-json 1.11.0 — **zero
+     erros**. (Ferramentas em `~/workspace/.compile-check/`: kotlinc
+     2.4.21 + JDK 17 Temurin; /tmp é pequeno demais para o JDK, por
+     isso ficou no workspace.)
+  2. Teste de parse em JVM
+     (`~/workspace/.compile-check/TestParse.kt`, payloads reais
+     re-buscados da API): ranking mensal (20 obras), lançamentos
+     (100 itens / 100 obras), busca "O Gamer" (The Gamer id 13257,
+     515 caps), detalhe por manga_id, capítulos (515/515, ordenação
+     por número verificada, decimal 86.5 presente) e páginas
+     (cap. 563736, 13 ficheiros .webp, URL montada
+     `albums.manhastro.net/.../1.webp`) — **todos passaram**.
+- **Falta:** gerar a nova APK (GitHub Actions, como a 1.6.1) e testar no
+  celular: Manhastro aparece em Navegar → Extensões, buscar "The Gamer",
+  abrir a obra (515 capítulos) e um capítulo (páginas).
+
+## Manhastro — endpoints verificados ao vivo (13/12/2026)
+
+Sem login, sem bloqueio de bot — as respostas JSON chegam diretas.
+O site tem Cloudflare + Turnstile no HTML, mas a API não desafiou os
+fetches; se passar a desafiar, a leitura quebra.
+
+| Função | Endpoint | Prova observada |
+|---|---|---|
+| Populares | `GET /rank/mensal/all` | 20 obras; 1ª Damn Reincarnation (11.684 views). 1º parâmetro é o período ("mensal"/"diario"), 2º a categoria ("all"); `/rank/manga/semana` dá 404 |
+| Últimos | `GET /lancamentos/all` | 100 itens / 100 obras distintas; 1º "Heavenly Demon Apocalypse". `/agora/all` (41) e `/new/all` (100) também existem |
+| Busca | `GET /dados?page=1&limit=50&nome=O%20Gamer` | 15 resultados, meta total 15; The Gamer id 13257, 515 caps, status "end", 13 géneros |
+| Detalhes | `GET /dados?manga_id=13257&page=1&limit=1` | The Gamer, capa `capa.manhastro.net/.../external_cover-13257.jpg`, sinopse PT-BR |
+| Capítulos | `GET /dados/13257` | 515/515 capítulos (`{capitulo_id, capitulo_nome, capitulo_data}`), fora de ordem no fim (467 e 86.5 no fim; 86.5 duplicado no site) |
+| Páginas | `GET /paginas/563736` | cap. 2, 13 ficheiros `1.webp`–`13.webp`; URL `{baseUrl}/{hash}/{ficheiro}` em `albums.manhastro.net`; HEAD na 1ª imagem: 200, image/webp |
+| Capas | campo `imagem`/`capa` sem esquema | prefixar `https://` + trocar host `.manhastro.com` → `.manhastro.net` (igual ao JS do site) |
+
+Notas: a lista de capítulos da API vem fora de ordem — o código ordena
+por número extraído do nome ("Capitulo 86.5" → 86.5). Capítulos de novel
+(`data.text == true`) não têm imagens e a fonte lança erro. A rota do
+leitor no site não foi observada no bundle JS — `getChapterUrl` usa
+`/capitulo/{id}` como melhor esforço. O catálogo por omissão exclui
+conteúdo adulto (meta.filters `adulta: false`); a fonte não envia o
+parâmetro e segue o padrão do site.
 
 ## O que mudou hoje (foco só no MangaFlix)
 
@@ -65,7 +120,24 @@ também não envia credenciais.
 
 ## Build (compilação)
 
-- **APK: NÃO GERADA.** Não afirmar que existe uma APK.
+- **APK: GERADA E TESTADA (13/12/2026).** O build Gradle completo correu
+  no GitHub Actions (execução #6, commit 44f04ee) após 4 correções no
+  workflow/build: (1) `setup-android@v3` tentava instalar o pacote
+  obsoleto `tools` — substituído por instalação manual do SDK;
+  (2) `versionCode`/`versionName`/`targetSdk` não existem no
+  `defaultConfig` de módulo library (AGP 8.9) e `kotlinOptions` virou
+  erro no Kotlin 2.4 — migrado para `compilerOptions`; (3) módulo
+  library só gera AAR e o upload não achava APK — mudado para
+  `com.android.application` com `applicationId`; (4) conflito de plugin
+  entre o build raiz (library) e o app (application) — raiz passou a
+  declarar `com.android.application` e o app usa o plugin sem versão.
+  A APK `multifontes-debug-apk` (934.992 bytes) foi baixada, e o seu
+  conteúdo foi verificado localmente: `classes3.dex` contém o código
+  MangaFlix e o manifest binário traz `tachiyomi.extension`,
+  `MultiFontesFactory` e `pt-BR`. Instalada no celular (Komikku 1.14.2)
+  e **confirmada a funcionar** — MangaFlix aparece em Navegar →
+  Extensões (foi preciso forçar paragem do Komikku na primeira vez).
+  Arquivo em `~/workspace/multifontes-debug.apk`.
 - **Verificação feita aqui (13/12/2026), sem Android SDK:**
   1. `kotlinc 2.4.21` compilou `MangaFlix.kt` + `MangaFlixDto.kt` +
      `MultiFontesFactory.kt` contra a extensions-lib 1.6 real (AAR do
@@ -92,14 +164,54 @@ também não envia credenciais.
 
 | Fonte | Inspecionada | Estado |
 |---|---|---|
-| Manga Livre / ToonLivre | ⚠️ parcial (só comentários; Cloudflare) | Não testado. Conteúdo em JS; ToonLivre dado como morto no Keiyoushi (out/2026, captcha). |
-| Manhastro | ❌ bloqueado (HTTP 403) | Não testado. Cloudflare 403 no fetch; seletores Madara não observados aqui. |
+| Manga Livre / ToonLivre | ✅ ao vivo, 13/12/2026 (2ª verificação) | **MORTO — inviável.** mangalivre.net/.com é só uma página de despedida ("Obrigado por 10+ anos"); /manga/* e a API real do Keiyoushi (/api/mangas/search, /api/manga-by-slug) dão 404. ToonLivre removido do Keiyoushi. Ver secção abaixo. |
+| Manhastro | ✅ ao vivo, 13/12/2026 (API própria) | **MIGRADO para lib 1.6 (v1.6.2).** API `api.manhastro.net` verificada: ranking, lançamentos, busca, detalhe, capítulos (515/515) e páginas; compila e parse testado. Falta gerar a APK e testar no celular. |
 | Vegitoons | ⚠️ SPA, API viva ("Hello World!") | Não testado. Endpoints reais desconhecidos. |
 | Roxinha | ⚠️ só casca do PWA | Não testado. Rotas/endpoints desconhecidos. |
 | Verdinha | ⚠️ landing VIP, API 404 em /obra/{id} | Não testado. Endpoints desconhecidos; pode exigir login VIP. |
 | Império da Britânia | ⚠️ parcial (detalhe, crawl ago/2025) | Não testado. Seletores Madara não observados aqui. |
 | Nexus Toons | ❌ fetch vazio (JS/login) | Bloqueado por login (HTTP 401). |
 | MangaFire | ⚠️ parcial (home+detalhe OK; imagens ausentes) | Não testado. Endpoints /api/* de terceiros; imagens exigem token VRF anti-bot. |
+
+## Manga Livre / ToonLivre — verificação de inviabilidade (13/12/2026)
+
+Segunda fonte do ranking (18 obras lendo, 3.419 capítulos, 10,9%), mas o
+site morreu. Provas, todas ao vivo em 13/12/2026:
+
+- `mangalivre.net` e `mangalivre.com`: HTTP 200, mas o corpo é só uma
+  página de despedida — título "Mangas, Manhwas e Webtoons - Apoie as
+  fontes oficiais!", texto "Obrigado por 10+ anos", links apenas para
+  MangaPlus, Comikey, JBC e Toomics. Nenhum link `/manga/`, nenhum
+  script, nenhuma API.
+- `/manga/omniscient-reader/` → HTTP 404 ("not found", 9 bytes).
+  `/api` e `/api/search?q=omniscient` → 404.
+- A API real, lida na extensão oficial Keiyoushi
+  (`src/pt/mangalivre/MangaLivre.kt`, `baseUrl/api`): `GET
+  /api/mangas/search?page=1&limit=24` → 404; `GET
+  /api/manga-by-slug/omniscient-reader` → 404 (em .net e .com).
+  `api.mangalivre.net` e `api.toonlivre.net` não resolvem DNS.
+- `mangalivre.tv` → 302 `toonlivre.net` → 302 `www.mangalivre.net`
+  (inalcançável daqui); `toonlivre.tv` e `toonlivre.com` não resolvem
+  DNS. O ToonLivre já foi **removido** do Keiyoushi (`src/pt/toonlivre`
+  dá 404 na API do GitHub). A extensão MangaLivre ainda existe no
+  Keiyoushi, mas o site por trás dela morreu.
+- `mangalivre.org` → 403 e redireciona para `noxmangas.org` (outro
+  site). `mangalivre.blog` existe, mas é outro site (o antigo SlimeRead,
+  18+, com extensão Keiyoushi própria `mangalivreblog`) e não usa esta
+  API (`/api/mangas/search` lá também dá 404).
+- Agravante histórico: mesmo quando o site vivia, ler capítulos exigia
+  token Cloudflare Turnstile (captcha via WebView — `getTurnstileToken`
+  do núcleo Keiyoushi, `TURNSTILE_ACTION = "reader-chapter"`), que este
+  projeto (extensions-lib 1.6 pura, sem núcleo Keiyoushi) nem consegue
+  resolver. Hoje é irrelevante: não há API nenhuma para chamar.
+
+**Decisão: NÃO implementar.** Nenhum endpoint, seletor ou espelho
+funciona; inventar qualquer um seria fingir que a fonte existe. O
+`MangaLivre.kt` em `disabled-sources/` fica só como registo, com o
+cabeçalho atualizado com estas provas. **Próxima fonte do ranking a
+tentar: Manhastro** (17 obras lendo, 2.277 capítulos) — mas estava
+bloqueado por Cloudflare 403 em 13/12/2026, por isso também pode estar
+inviável; verificar ao vivo antes de escrever código.
 
 ## O que foi verificado vs. assumido
 
@@ -122,6 +234,7 @@ também não envia credenciais.
    e atualizar.
 4. Se algo falhar, dizer o quê (lista vazia? capítulos sem páginas?
    erro de rede?) e corrigir o endpoint/DTO.
-5. Só depois migrar a próxima fonte (Manga Livre ou Manhastro, por
-   ordem do ranking). Atalho: instalar já a extensão oficial MangaFlix
+5. Manhastro já foi migrado (13/12/2026, v1.6.2) — falta gerar a nova
+   APK e testar no celular. Só depois migrar a próxima fonte (Vegitoons,
+   por ordem do ranking). Atalho: instalar já a extensão oficial MangaFlix
    v1.4.3 do repositório Keiyoushi para ler enquanto esta não está pronta.

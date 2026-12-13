@@ -24,7 +24,8 @@ android {
     // nova "não aparecia". O keystore está em debug.keystore.b64 (base64,
     // repositório privado) e o workflow o decodifica antes do build.
     signingConfigs {
-        create("debug") {
+        // O AGP já cria um SigningConfig "debug" — só reconfigura ele.
+        getByName("debug") {
             storeFile = file("../debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"

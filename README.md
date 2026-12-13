@@ -1,10 +1,13 @@
-# MultiFontes — extensão de mangá (pt-BR) — MangaFlix + Manhastro
+# MultiFontes — extensão de mangá e anime (pt-BR) — MangaFlix + Manhastro + Animes Online
 
 Extensão para **Komikku** (também compatível com Mihon / Tachiyomi) com
 as fontes que cobrem o que você mais lê, segundo o seu backup do Komikku de
 27/09/2026 (165 obras na lista “lendo”, 22.772 capítulos): **MangaFlix —
 58 obras, 6.794 capítulos (35,2% da lista lendo), 43 títulos só nela** e
 **Manhastro — 17 obras, 2.277 capítulos (10,3%), 15 títulos só nela**.
+Além disso, **Animes Online** — fonte de anime só de listagem (sem
+reprodução de vídeo): mostra a capa e os episódios, e o vídeo assiste-se
+no WebView do Komikku, na página do episódio no site.
 
 > ✅ **APK gerada e testada:** o build passou no GitHub Actions em
 > 13/12/2026 (execução #6, commit 44f04ee) e a APK `multifontes-debug.apk`
@@ -15,8 +18,11 @@ as fontes que cobrem o que você mais lê, segundo o seu backup do Komikku de
 > e os DTOs descodificam payloads reais da API. **Manhastro foi migrado
 > para a lib 1.6 em 13/12/2026** (versão 1.6.2): endpoints verificados ao
 > vivo, código compila e DTOs descodificam payloads reais — **falta gerar
-> a nova APK e testar no celular**. Os sites mudam com frequência — uma
-> fonte pode parar de funcionar do dia para a noite.
+> a nova APK e testar no celular**. **Animes Online foi implementado em
+> 13/12/2026** (versão 1.6.3): endpoints da API REST do WordPress
+> verificados ao vivo, código compila e DTOs descodificam payloads reais
+> — **falta gerar a APK 1.6.3 e testar no celular**. Os sites mudam com
+> frequência — uma fonte pode parar de funcionar do dia para a noite.
 > O projeto **não baixa nem distribui nenhum capítulo ou imagem**: o código
 > só busca o conteúdo no site, em tempo de execução, quando você abre a
 > obra no leitor.
@@ -73,6 +79,43 @@ Detalhes em `Manhastro.kt` (comentário no topo do ficheiro) e [BUILD.md](BUILD.
 - O site tem Cloudflare + Turnstile no HTML; a API não desafiou os fetches em 13/12/2026, mas se passar a desafiar, a leitura quebra.
 - O catálogo por omissão exclui conteúdo adulto; a fonte segue o padrão do site.
 
+## Animes Online — só listagem, sem vídeo (verificado ao vivo, 13/12/2026)
+
+A fonte usa a **API REST do WordPress do site**
+(`https://animesonline.io/wp-json/wp/v2`), sem login. O site é
+WordPress com post type próprio `anime` e episódios como posts normais
+ligados ao anime por categoria. Endpoints:
+
+| Função | Endpoint | Estado |
+|---|---|---|
+| Populares | `GET /anime?per_page=20&orderby=date&order=desc` (séries mais recentes — sem métrica real; `comment_count` dá 400) | ✅ verificado |
+| Últimos | `GET /anime?per_page=20&orderby=modified&order=desc` | ✅ verificado |
+| Busca | `GET /anime?search={q}&per_page=20` | ✅ verificado (`frieren` devolve 4 entradas: Frieren, dublado, 2ª temp.) |
+| Detalhes | `GET /anime?slug={slug}` | ✅ verificado (Frieren id 45475, 28 eps, nota 9.27, Completed) |
+| Episódios | `GET /categories?slug={slug}` → id; `GET /posts?categories={id}&per_page=100&orderby=date&order=asc` | ✅ verificado (28/28 eps, 01–28, links `/45504/` etc.) |
+| Capa | `meta_box.ero_image` (CDN MyAnimeList) | ✅ verificado |
+| Episódio (assistir) | página do episódio, ex. `https://animesonline.io/45504/` — tem player ("embed") | ✅ verificado (a página existe e tem player; o vídeo roda no WebView) |
+
+Detalhes em `AnimesOnline.kt` (comentário no topo do ficheiro) e [BUILD.md](BUILD.md).
+
+**Modelo "só listagem":** "obra" = anime, "capítulos" = episódios.
+`getPageList` devolve lista **vazia** de propósito — não há páginas nem
+vídeo na extensão. Para assistir: toque longo no episódio → **"Abrir no
+WebView"** (confirmar no aparelho) — o vídeo roda na página do episódio,
+no site. A sinopse da obra avisa isto.
+
+**Limites conhecidos do Animes Online:**
+- Sem filtro por género (a API 1.6 não permite busca assíncrona de
+  géneros). Busca sem texto cai para os últimos.
+- Dublado e legendado são entradas separadas no site; a fonte não as junta.
+- Animes com mais de 100 episódios precisam de paginação (o código
+  percorre páginas até vir menos de 100 itens, máx. 20).
+- O curl direto deste ambiente levou HTTP 403 do Cloudflare; a REST
+  respondeu ao fetch de texto. No celular o OkHttp deve passar, mas se a
+  Cloudflare passar a desafiar, a fonte quebra.
+- Sem secção +18 observada nas páginas lidas; títulos ecchi podem
+  existir como género.
+
 ## Alternativa sem compilar (recomendada para testar já)
 
 Já existe uma **extensão oficial do MangaFlix** no repositório Keiyoushi
@@ -107,11 +150,11 @@ registá-la em `MultiFontesFactory`.
 4. No celular, abra a APK para instalar (permita “instalar apps
    desconhecidos” quando o Android pedir).
 5. No Komikku: **Navegar → Extensões** — as fontes aparecem como
-   “MangaFlix” e “Manhastro” (dentro do pacote MultiFontes).
+   “MangaFlix”, “Manhastro” e “Animes Online” (dentro do pacote MultiFontes).
 6. Toque na fonte, procure a obra (ex.: `Martial Peak` no MangaFlix,
-   `The Gamer` no Manhastro) e adicione à biblioteca. Teste: abrir a obra
+   `The Gamer` no Manhastro, `Frieren` no Animes Online) e adicione à biblioteca. Teste: abrir a obra
    (detalhes + lista de capítulos), abrir um capítulo (páginas), e
-   atualizar a biblioteca.
+   atualizar a biblioteca. No Animes Online o teste é outro: abrir o anime (capa, sinopse, 28 episódios no Frieren) e, com toque longo num episódio, **"Abrir no WebView"** para assistir no site — `getPageList` devolve lista vazia de propósito, não há vídeo na extensão.
 
 ## Estrutura do projeto
 
@@ -122,9 +165,10 @@ manga-extensao-komikku/
 ├── app/build.gradle.kts          — módulo da extensão (lib 1.6, SDK 34, Kotlin 2.4.21)
 ├── app/src/main/AndroidManifest.xml
 ├── app/src/main/kotlin/.../multifontes/
-│   ├── MultiFontesFactory.kt     — regista MangaFlix + Manhastro
+│   ├── MultiFontesFactory.kt     — regista MangaFlix + Manhastro + Animes Online
 │   ├── MangaFlix.kt / MangaFlixDto.kt   — fonte MangaFlix (API oficial, lib 1.6)
-│   └── Manhastro.kt / ManhastroDto.kt   — fonte Manhastro (API própria, lib 1.6)
+│   ├── Manhastro.kt / ManhastroDto.kt   — fonte Manhastro (API própria, lib 1.6)
+│   └── AnimesOnline.kt / AnimesOnlineDto.kt — fonte Animes Online (REST do WordPress, só listagem, lib 1.6)
 ├── disabled-sources/             — as outras 7 fontes + helpers do modelo antigo
 └── scripts/build.sh              — instala JDK/SDK e compila
 ```
@@ -143,4 +187,4 @@ O build local falha neste ambiente porque o download do Android SDK trava. O cam
 1. Crie um repositório no GitHub (pode ser privado) e suba o conteúdo desta pasta — o arquivo `.github/workflows/build-apk.yml` já está incluído.
 2. Ao subir (ou em Actions → Build APK → Run workflow), o GitHub compila com JDK 17 + Android SDK + Gradle 8.14.
 3. Quando terminar, baixe a APK em Actions → última execução → Artifacts → `multifontes-debug-apk`.
-4. Instale a APK no celular e, no Komikku, vá em Navegar → Extensões → MultiFontes → MangaFlix.
+4. Instale a APK no celular e, no Komikku, vá em Navegar → Extensões → MultiFontes → MangaFlix, Manhastro ou Animes Online.

@@ -294,3 +294,37 @@ inviável; verificar ao vivo antes de escrever código.
    testar no celular (Manhastro + Animes Online). Só depois migrar a
    próxima fonte (Vegitoons, por ordem do ranking). Atalho: instalar já a extensão oficial MangaFlix
    v1.4.3 do repositório Keiyoushi para ler enquanto esta não está pronta.
+
+## Repositório de extensões do Komikku (13/12/2026)
+
+Motivo: o Komikku 1.14 lista extensões a partir de repositórios e confia
+automaticamente numa extensão instalada a partir de um repositório cuja
+assinatura bate com a `signingKeyFingerprint` do `repo.json`. APKs
+instaladas à mão com assinatura trocada ficam "não confiáveis" e as
+fontes não aparecem — foi o que aconteceu nas 1.6.2/1.6.3 (cada build do
+GitHub Actions gerava uma chave debug nova; corrigido com a keystore
+fixa, cert SHA-256 85ea1cafe66cc26e8b10b5224b5386a93d47b82cf35c5a97f56e5b153b85e93d).
+
+Formato decodificado do repositório Keiyoushi oficial (repo.json +
+index.pb, 13/12/2026):
+- `repo.json`: {"index_v2": "<base>/index.pb", "meta": {"name",
+  "website", "signingKeyFingerprint": "<sha256 hex, sem ':'>"}}.
+- `index.pb`: protobuf com gzip. Topo: 1 name, 2 short_name,
+  3 fingerprint, 4 contact {1 website, 2 discord}, 5 icon URL,
+  101 wrapper {repeated 1 RepoExtension}. RepoExtension: 1 name,
+  2 pkgName, 3 artifacts {1 apk URL, 2 icon URL, 501 jar URL (opcional)},
+  4 libVersion, 5 versionCode, 6 versionName, 7 rating (1/2/3; 2 como o
+  MangaFlix, 3 = +18), 8 repeated source {1 id, 2 name, 3 lang,
+  4 baseUrl}. Campo 7 = 1 aparece em extensões com lang "all".
+- Os ids das fontes no índice são FNV-1a 64 de "Nome-lang" (provisório):
+  a fórmula exata do Komikku não foi recuperada (a lib publicada é stub
+  e nenhum hash testado — MD5/SHA/FNV/Java hashCode — bateu com o id do
+  MangaFlix oficial, 6813136769153267900); o Komikku carrega os ids
+  reais do APK em tempo de execução, os do índice servem à listagem.
+- Geração: `python3 scripts/build-repo.py [--base-url URL] [--apk PATH]`,
+  saída em `repo/` (repo.json, index.pb, icon.png, APK). Verificado por
+  redes codificação do index.pb gerado.
+- O repositório tem de ser PÚBLICO no GitHub para o Komikku ler
+  repo.json/index.pb/APK. Se o MULTIFONTES for tornado público, o
+  `debug.keystore.b64` fica público — preferir um repositório público
+  separado só com `repo/`.

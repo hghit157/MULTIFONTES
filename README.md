@@ -156,6 +156,34 @@ registá-la em `MultiFontesFactory`.
    (detalhes + lista de capítulos), abrir um capítulo (páginas), e
    atualizar a biblioteca. No Animes Online o teste é outro: abrir o anime (capa, sinopse, 28 episódios no Frieren) e, com toque longo num episódio, **"Abrir no WebView"** para assistir no site — `getPageList` devolve lista vazia de propósito, não há vídeo na extensão.
 
+## Repositório de extensões (para o Komikku reconhecer a extensão)
+
+O Komikku 1.14 é centrado em repositórios: a aba Extensões lista as
+extensões dos repositórios adicionados, e uma extensão instalada a partir
+de um repositório é confiável automaticamente quando a assinatura da APK
+bate com a `signingKeyFingerprint` do repositório. Uma APK instalada à
+mão pode ficar como "não confiável" e as fontes não aparecem.
+
+Os ficheiros estão em `repo/` e são gerados por `scripts/build-repo.py`:
+`repo.json` (aponta para o `index.pb` e traz a impressão digital da
+chave fixa), `index.pb` (índice protobuf com gzip, mesmo formato do
+Keiyoushi, decodificado do `index.pb` oficial em 13/12/2026),
+`icon.png` e `multifontes-v1.6.3.apk`.
+
+Para usar, o repositório tem de estar **público** no GitHub (o Komikku
+não consegue ler ficheiros de um repositório privado). Depois, no
+Komikku: **Mais → Configurações → Navegar → Repositórios de extensões →
+Adicionar** e colar a URL do `index.pb`:
+
+`https://raw.githubusercontent.com/hghit157/MULTIFONTES/main/repo/index.pb`
+
+Atenção: se o `MULTIFONTES` for tornado público, o ficheiro
+`debug.keystore.b64` (a chave de assinatura) fica público também. O
+risco é baixo (chave de debug, sem identidade real), mas o ideal é
+hospedar só os ficheiros de `repo/` num repositório público separado e
+manter a chave no privado. Regenerar depois de trocar a URL base:
+`python3 scripts/build-repo.py --base-url <nova URL base>`.
+
 ## Estrutura do projeto
 
 ```

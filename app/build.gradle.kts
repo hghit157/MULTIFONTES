@@ -1,0 +1,49 @@
+// MultiFontes — extensão (por enquanto só MangaFlix) para Komikku / Mihon / Tachiyomi.
+// Modelo: API de fontes 1.6 (suspend, sem RxJava) — ver BUILD.md.
+//
+// ⚠️ Kotlin 2.4.21 é OBRIGATÓRIO aqui (não 2.0.21): a extensions-lib 1.6
+// foi compilada com metadados Kotlin 2.4.0, e o compilador 2.0.21 recusa-a
+// ("module was compiled with an incompatible version of Kotlin"). Verificado
+// em 13/12/2026 com kotlinc 2.0.21 (falha) e 2.4.21 (compila).
+plugins {
+    id("com.android.library") version "8.9.2"
+    id("org.jetbrains.kotlin.android") version "2.4.21"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21"
+}
+
+android {
+    namespace = "eu.kanade.tachiyomi.extension.pt.multifontes"
+    compileSdk = 34
+
+    defaultConfig {
+        minSdk = 26
+        targetSdk = 34
+        // Versionamento da extensão (mudar a cada lançamento):
+        // versionCode 1, versionName "1.6.1" (lib 1.6 + ext 1)
+        versionCode = 1
+        versionName = "1.6.1"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    // API de fontes do Tachiyomi/Mihon — stubs para compilação.
+    // A coordenada "eu.kanade.tachiyomi:source-api:1.6" NÃO existe em lado
+    // nenhum: a lib real é o fork Keiyoushi de extensions-lib, publicado no
+    // JitPack no commit 42255ee5fa (pin "tachiyomi-lib-v16" do Keiyoushi).
+    // Verificado em 13/12/2026: o POM existe em
+    // https://jitpack.io/com/github/keiyoushi/extensions-lib/42255ee5fa/
+    // e o AAR contém HttpSource/Source/modelos da API 1.6.
+    // compileOnly porque o app anfitrião (Komikku/Mihon) já traz essas classes.
+    compileOnly("com.github.keiyoushi:extensions-lib:42255ee5fa")
+    compileOnly("com.squareup.okhttp3:okhttp:4.12.0")
+    // kotlinx-serialization-json: o host também já traz (o POM da lib 1.6
+    // lista 1.11.0 como runtime); compileOnly para não duplicar classes na APK.
+    // O plugin de serialização (acima) é preciso para os @Serializable dos DTOs.
+    compileOnly("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+}

@@ -1,4 +1,59 @@
-# Relatório de build — MultiFontes / MangaFlix + Manhastro (13/12/2026)
+# Relatório de build — MultiFontes / MangaFlix + Manhastro + Animes Online (13/12/2026)
+
+## Animes Online — implementado (13/12/2026, versão 1.6.3)
+
+- `AnimesOnline.kt` + `AnimesOnlineDto.kt` (novos, em `app/src/main/...`):
+  fonte de anime **só de listagem** (sem vídeo) na **API REST do
+  WordPress do site** (`https://animesonline.io/wp-json/wp/v2`) — o
+  site é WordPress com post type próprio `anime` e episódios como
+  posts normais ligados ao anime por categoria. Endpoints lidos na
+  API pública (`/wp-json/wp/v2/types`, `/anime/{id}`, `/posts/{id}`,
+  `/categories`) e confirmados com respostas reais, sem login.
+- `MultiFontesFactory` regista agora MangaFlix + Manhastro + Animes Online.
+- `versionCode` 2 → 3, `versionName` "1.6.2" → "1.6.3".
+- **Verificação feita aqui (13/12/2026), sem Android SDK:**
+  1. `kotlinc 2.4.21` compilou os 7 ficheiros Kotlin contra a
+     extensions-lib 1.6 real (AAR do JitPack), android.jar de stubs,
+     OkHttp 4.12.0 e kotlinx-serialization-json 1.11.0 — **zero erros**.
+     (Saída em `~/workspace/.compile-check/out-ao/`.)
+  2. Teste de parse em JVM
+     (`~/workspace/.compile-check/TestParseAO.kt`, payloads reais
+     transcritos das respostas ao vivo — o curl direto deste ambiente
+     leva HTTP 403 do Cloudflare, mas o fetch de texto devolveu o JSON
+     completo): busca "frieren" (4 itens, Frieren id 45475, capa
+     MyAnimeList, Completed, 28 eps), detalhe (nota 9.27, TV, géneros
+     Adventure/Drama/Fantasy/Shounen), categoria (id 5389, count 28) e
+     episódios (01/02/28, links `/45477/`–`/45504/`, `ero_seri`
+     45475) — **todos passaram**.
+- **Falta:** gerar a APK 1.6.3 (GitHub Actions, como as anteriores) e
+  testar no celular: Animes Online aparece em Navegar → Extensões,
+  buscar "Frieren", abrir o anime (capa, sinopse, 28 episódios) e,
+  com toque longo num episódio, **"Abrir no WebView"** para assistir
+  no site (ainda não confirmado no aparelho).
+
+## Animes Online — endpoints verificados ao vivo (13/12/2026)
+
+Sem login. A REST respondeu ao fetch de texto; o curl direto deste
+ambiente levou HTTP 403 do Cloudflare (ver risco abaixo).
+
+| Função | Endpoint | Prova observada |
+|---|---|---|
+| Populares | `GET /anime?per_page=20&orderby=date&order=desc` | séries mais recentes (sem métrica real; `orderby=comment_count` dá HTTP 400 neste post type) |
+| Últimos | `GET /anime?per_page=20&orderby=modified&order=desc` | 1º Dragon Ball Super: Beerus, depois Kanata kara, Hotel Inhumans 2 (todos Ongoing) |
+| Busca | `GET /anime?search=frieren&per_page=5` | 4 itens: Frieren 2 Dublado (45467), Frieren 2 (39495), Frieren Dublado (12996), Frieren (45475) |
+| Detalhes | `GET /anime?slug=sousou-no-frieren` (ou `/anime/45475`) | Frieren: `ero_image` cdn.myanimelist.net/.../138006l.jpg, `ero_status` Completed, `ero_type` TV, `ero_skor` 9.27, `ero_tayang` 2023, `ero_episode` 28, `ero_japanese` com títulos alternativos; `class_list` com `genres-adventure/drama/fantasy/shounen`, `studio-madhouse`, `season-fall-2023`; sinopse em `content.rendered` |
+| Episódios | `GET /categories?slug=sousou-no-frieren` → id 5389 (count 28); `GET /posts?categories=5389&per_page=100&orderby=date&order=asc` | 28/28 episódios (01–28, ids 45477–45504, links `/45477/`–`/45504/`), cada um com `meta_box.ero_episodebaru`, `ero_episodetitle`, `ero_seri` 45475 |
+| Episódio (assistir) | `GET /45504/` (página HTML) | "Sousou no Frieren Episódio 28", com player ("embed", "Expandir", "Desligar Luz") — o vídeo roda no WebView |
+
+Notas: `getPageList` devolve lista **vazia** de propósito — a fonte é
+só listagem, sem vídeo nem páginas; a sinopse da obra avisa o fluxo
+(toque longo no episódio → "Abrir no WebView"). Dublado e legendado
+são entradas separadas no site (a fonte não as junta). Animes com mais
+de 100 episódios usam paginação (o código percorre páginas até vir
+menos de 100 itens, máx. 20). Risco Cloudflare: o curl direto levou
+403, mas a REST respondeu ao fetch de texto — no celular o OkHttp
+deve passar, mas se a Cloudflare passar a desafiar, a fonte quebra.
+Sem secção +18 observada nas páginas lidas.
 
 ## Manhastro — migrado para a lib 1.6 (13/12/2026, versão 1.6.2)
 
@@ -234,7 +289,8 @@ inviável; verificar ao vivo antes de escrever código.
    e atualizar.
 4. Se algo falhar, dizer o quê (lista vazia? capítulos sem páginas?
    erro de rede?) e corrigir o endpoint/DTO.
-5. Manhastro já foi migrado (13/12/2026, v1.6.2) — falta gerar a nova
-   APK e testar no celular. Só depois migrar a próxima fonte (Vegitoons,
-   por ordem do ranking). Atalho: instalar já a extensão oficial MangaFlix
+5. Manhastro já foi migrado (13/12/2026, v1.6.2) e Animes Online já
+   foi implementado (13/12/2026, v1.6.3) — falta gerar a APK 1.6.3 e
+   testar no celular (Manhastro + Animes Online). Só depois migrar a
+   próxima fonte (Vegitoons, por ordem do ranking). Atalho: instalar já a extensão oficial MangaFlix
    v1.4.3 do repositório Keiyoushi para ler enquanto esta não está pronta.

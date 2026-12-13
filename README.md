@@ -1,17 +1,22 @@
-# MultiFontes — extensão de mangá (pt-BR) — neste momento só MangaFlix
+# MultiFontes — extensão de mangá (pt-BR) — MangaFlix + Manhastro
 
-Extensão para **Komikku** (também compatível com Mihon / Tachiyomi) com a
-fonte que cobre o que você mais lê, segundo o seu backup do Komikku de
+Extensão para **Komikku** (também compatível com Mihon / Tachiyomi) com
+as fontes que cobrem o que você mais lê, segundo o seu backup do Komikku de
 27/09/2026 (165 obras na lista “lendo”, 22.772 capítulos): **MangaFlix —
-58 obras, 6.794 capítulos (35,2% da lista lendo), 43 títulos só nela**.
+58 obras, 6.794 capítulos (35,2% da lista lendo), 43 títulos só nela** e
+**Manhastro — 17 obras, 2.277 capítulos (10,3%), 15 títulos só nela**.
 
-> ⚠️ **Leia antes de instalar:** isto é um projeto de código, **não uma APK
-> pronta e testada**. O código Kotlin do MangaFlix **compila** (verificado
-> com kotlinc 2.4.21 em 13/12/2026) e os DTOs descodificam payloads reais
-> da API, mas **nenhuma APK foi gerada aqui** — o build Gradle completo
-> (Android SDK) não correu neste ambiente (ver [BUILD.md](BUILD.md)).
-> Nenhuma fonte foi testada no celular ainda. Os sites mudam com
-> frequência — uma fonte pode parar de funcionar do dia para a noite.
+> ✅ **APK gerada e testada:** o build passou no GitHub Actions em
+> 13/12/2026 (execução #6, commit 44f04ee) e a APK `multifontes-debug.apk`
+> (942 KB) foi instalada no celular e confirmada a funcionar — o
+> MangaFlix aparece em **Navegar → Extensões** no Komikku 1.14.2
+> (precisou de forçar paragem do Komikku para aparecer na primeira vez).
+> O código Kotlin do MangaFlix **compila** (verificado com kotlinc 2.4.21)
+> e os DTOs descodificam payloads reais da API. **Manhastro foi migrado
+> para a lib 1.6 em 13/12/2026** (versão 1.6.2): endpoints verificados ao
+> vivo, código compila e DTOs descodificam payloads reais — **falta gerar
+> a nova APK e testar no celular**. Os sites mudam com frequência — uma
+> fonte pode parar de funcionar do dia para a noite.
 > O projeto **não baixa nem distribui nenhum capítulo ou imagem**: o código
 > só busca o conteúdo no site, em tempo de execução, quando você abre a
 > obra no leitor.
@@ -44,6 +49,30 @@ Detalhes em `MangaFlix.kt` (comentário no topo do ficheiro) e [BUILD.md](BUILD.
 - Se o site passar a exigir login, a leitura quebra (a API hoje responde
   sem autenticação).
 
+## Manhastro — o que funciona (verificado ao vivo, 13/12/2026)
+
+A fonte usa a **API própria do site** (`https://api.manhastro.net`),
+sem login e sem bloqueio de bot (o site é SPA React; os endpoints foram
+lidos no bundle JS e confirmados com respostas reais). Endpoints:
+
+| Função | Endpoint | Estado |
+|---|---|---|
+| Populares | `GET /rank/mensal/all` (20 obras) | ✅ verificado |
+| Últimos | `GET /lancamentos/all` | ✅ verificado |
+| Busca | `GET /dados?page={p}&limit=50&nome={q}` (meta com `has_more`) | ✅ verificado (`O Gamer` acha The Gamer, id 13257) |
+| Detalhes | `GET /dados?manga_id={id}&page=1&limit=1` | ✅ verificado (The Gamer: 515 caps, status "end") |
+| Capítulos | `GET /dados/{mangaId}` (lista completa, 515/515) | ✅ verificado |
+| Páginas | `GET /paginas/{capituloId}` → `{baseUrl}/{hash}/{ficheiro}` | ✅ verificado (cap. 563736: 13 `.webp`, imagem abre) |
+
+Detalhes em `Manhastro.kt` (comentário no topo do ficheiro) e [BUILD.md](BUILD.md).
+
+**Limites conhecidos do Manhastro:**
+- A lista de capítulos da API vem **fora de ordem** (cap. 467 e 86.5 no fim) — o código ordena por número; há um 86.5 duplicado no site (515 itens para caps. 1–510).
+- Capítulos de novel (`text: true` na API) não têm imagens e a fonte lança erro — a API 1.6 só devolve páginas de imagem.
+- A URL da página de capítulo **no site** não foi observada (rotas do leitor não aparecem no bundle JS); usa-se `/capitulo/{id}` como melhor esforço.
+- O site tem Cloudflare + Turnstile no HTML; a API não desafiou os fetches em 13/12/2026, mas se passar a desafiar, a leitura quebra.
+- O catálogo por omissão exclui conteúdo adulto; a fonte segue o padrão do site.
+
 ## Alternativa sem compilar (recomendada para testar já)
 
 Já existe uma **extensão oficial do MangaFlix** no repositório Keiyoushi
@@ -52,10 +81,17 @@ instale a extensão “MangaFlix” do repositório Keiyoushi. É o caminho mais
 rápido para ler — esta extensão própria só faz sentido se você quiser o
 MangaFlix dentro do pacote MultiFontes (para juntar mais fontes depois).
 
-## As outras 8 fontes — desativadas por enquanto
+## As outras 7 fontes — desativadas por enquanto
 
-Manga Livre/ToonLivre, Manhastro, Vegitoons, Roxinha, Verdinha, Império da
-Britânia, Nexus Toons e MangaFire estavam escritas para a API antiga
+**Manga Livre / ToonLivre — MORTO (verificado ao vivo em 13/12/2026).**
+O site virou uma página de despedida ("Obrigado por 10+ anos") e a API
+real (`/api/mangas/search`, `/api/manga-by-slug`) dá 404 em tudo; o
+ToonLivre já foi removido do Keiyoushi. Não há o que implementar — ver
+provas em [BUILD.md](BUILD.md). Manhastro, a próxima da fila, **já foi
+migrada** (ver acima); a próxima a tentar é Vegitoons.
+
+As restantes (Vegitoons, Roxinha, Verdinha, Império da Britânia, Nexus
+Toons e MangaFire) estavam escritas para a API antiga
 (`ParsedHttpSource` + RxJava), que **não existe** na lib 1.6. Os ficheiros
 estão intactos em `disabled-sources/`, à espera de migração. Estado de
 cada uma (inspecção de 13/12/2026) em [BUILD.md](BUILD.md). Para reativar
@@ -70,11 +106,12 @@ registá-la em `MultiFontesFactory`.
 3. A APK fica em `app/build/outputs/apk/debug/`.
 4. No celular, abra a APK para instalar (permita “instalar apps
    desconhecidos” quando o Android pedir).
-5. No Komikku: **Navegar → Extensões** — a fonte aparece como
-   “MultiFontes” (MangaFlix).
-6. Toque na fonte, procure a obra (ex.: `Martial Peak`) e adicione à
-   biblioteca. Teste: abrir a obra (detalhes + lista de capítulos),
-   abrir um capítulo (páginas), e atualizar a biblioteca.
+5. No Komikku: **Navegar → Extensões** — as fontes aparecem como
+   “MangaFlix” e “Manhastro” (dentro do pacote MultiFontes).
+6. Toque na fonte, procure a obra (ex.: `Martial Peak` no MangaFlix,
+   `The Gamer` no Manhastro) e adicione à biblioteca. Teste: abrir a obra
+   (detalhes + lista de capítulos), abrir um capítulo (páginas), e
+   atualizar a biblioteca.
 
 ## Estrutura do projeto
 
@@ -85,10 +122,10 @@ manga-extensao-komikku/
 ├── app/build.gradle.kts          — módulo da extensão (lib 1.6, SDK 34, Kotlin 2.4.21)
 ├── app/src/main/AndroidManifest.xml
 ├── app/src/main/kotlin/.../multifontes/
-│   ├── MultiFontesFactory.kt     — regista só o MangaFlix
-│   ├── MangaFlix.kt              — fonte (API oficial, lib 1.6)
-│   └── MangaFlixDto.kt           — DTOs da API
-├── disabled-sources/             — as outras 8 fontes + helpers do modelo antigo
+│   ├── MultiFontesFactory.kt     — regista MangaFlix + Manhastro
+│   ├── MangaFlix.kt / MangaFlixDto.kt   — fonte MangaFlix (API oficial, lib 1.6)
+│   └── Manhastro.kt / ManhastroDto.kt   — fonte Manhastro (API própria, lib 1.6)
+├── disabled-sources/             — as outras 7 fontes + helpers do modelo antigo
 └── scripts/build.sh              — instala JDK/SDK e compila
 ```
 

@@ -1,4 +1,9 @@
 // Manhastro — https://manhastro.net
+// ⚠️ MIGRADO em 13/12/2026: a versão em lib 1.6 (API própria do site)
+// está em app/src/main/kotlin/.../multifontes/Manhastro.kt (+ ManhastroDto.kt).
+// Este ficheiro (modelo antigo ParsedHttpSource + seletores Madara) fica só
+// como registo — o site deixou de ser WordPress/Madara e hoje é uma SPA
+// React com API em api.manhastro.net; NADA daqui serve na lib 1.6.
 // Lendo no backup: 17 obras, 2.277 capítulos (10,3%); 15 títulos só nela.
 // VERIFICADO por fetch de texto em 13/12/2026:
 //  - Homepage e detalhe BLOQUEADOS com HTTP 403 (Cloudflare). Nenhum

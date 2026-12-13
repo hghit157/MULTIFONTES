@@ -17,18 +17,20 @@ android {
 
     defaultConfig {
         minSdk = 26
-        targetSdk = 34
-        // Versionamento da extensão (mudar a cada lançamento):
-        // versionCode 1, versionName "1.6.1" (lib 1.6 + ext 1)
-        versionCode = 1
-        versionName = "1.6.1"
+        // Nota: módulo library não aceita targetSdk/versionCode/versionName
+        // no defaultConfig (AGP 8.9 / Kotlin 2.4) — removidos em 13/12/2026
+        // após falha do build no GitHub Actions.
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
 }
 
 dependencies {

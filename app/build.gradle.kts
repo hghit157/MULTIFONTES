@@ -9,7 +9,7 @@ plugins {
     // Extensões do Komikku/Mihon são instaladas como APK: precisa ser
     // application (não library — library gera só AAR e o upload não achava
     // APK nenhuma, run #3 do Actions em 13/12/2026).
-    id("com.android.application") version "8.9.2"
+    id("com.android.application")
     id("org.jetbrains.kotlin.android") version "2.4.21"
     id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21"
 }

@@ -1,8 +1,8 @@
 // MultiFontes — extensão para Komikku / Mihon / Tachiyomi.
-// Por enquanto só o MangaFlix, migrado para a API de fontes 1.6
+// MangaFlix e Manhastro, migrados para a API de fontes 1.6
 // (suspend, sem RxJava — ver BUILD.md).
 //
-// As outras 8 fontes (Manga Livre, Manhastro, Vegitoons, Roxinha, Verdinha,
+// As outras 7 fontes (Manga Livre, Vegitoons, Roxinha, Verdinha,
 // Império da Britânia, Nexus Toons, MangaFire) ainda estão no modelo antigo
 // (ParsedHttpSource + request/parse), que NÃO existe na lib 1.6. Os ficheiros
 // delas estão intactos em disabled-sources/ na raiz do projeto, à espera
@@ -18,5 +18,6 @@ import eu.kanade.tachiyomi.source.SourceFactory
 class MultiFontesFactory : SourceFactory {
     override fun createSources(): List<Source> = listOf(
         MangaFlix(),
+        Manhastro(),
     )
 }

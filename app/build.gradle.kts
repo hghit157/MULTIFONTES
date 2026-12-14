@@ -46,10 +46,11 @@ android {
         minSdk = 26
         targetSdk = 34
         // Versionamento da extensão (mudar a cada lançamento):
-        // versionCode 4, versionName "1.6.4" (lib 1.6 + ext 4: ids das
-        // fontes fixos, iguais aos do Keiyoushi — ver BUILD.md)
-        versionCode = 4
-        versionName = "1.6.4"
+        // versionCode 5, versionName "1.6.5" (lib 1.6 + ext 5: + uses-feature
+        // tachiyomi.extension no manifesto — sem ele o Komikku nem carrega
+        // a extensão; ver BUILD.md)
+        versionCode = 5
+        versionName = "1.6.5"
     }
 
     compileOptions {

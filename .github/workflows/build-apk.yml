@@ -1,5 +1,9 @@
 name: Build APK
 
+# Um app por fonte (13/12/2026, v1.6.5): gera as 3 APKs — MangaFlix,
+# Manhastro e Animes Online — cada uma com o seu artefacto.
+# O módulo :app antigo (3 fontes numa APK só) foi removido.
+
 on:
   push:
     branches: [main]
@@ -27,19 +31,36 @@ jobs:
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
+      # Assinatura FIXA (ver BUILD.md): sem isto cada build gerava um
+      # debug.keystore novo no runner efêmero e a APK saía com certificado
+      # diferente — o Android/Komikku recusava atualizar. O keystore está
+      # em debug.keystore.b64 (base64) no repositório (público; é só uma
+      # chave de debug, sem identidade real).
+      - name: Restore fixed debug keystore
+        run: base64 -d debug.keystore.b64 > debug.keystore
+
       - name: Set up Gradle 8.14
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.14'
 
-      - name: Restore signing keystore
-        run: base64 -d debug.keystore.b64 > debug.keystore
+      - name: Build debug APKs
+        run: gradle :mangaflix:assembleDebug :manhastro:assembleDebug :animesonline:assembleDebug --stacktrace
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --stacktrace
-
-      - name: Upload APK
+      - name: Upload MangaFlix APK
         uses: actions/upload-artifact@v4
         with:
-          name: multifontes-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: mangaflix-debug-apk
+          path: mangaflix/build/outputs/apk/debug/*.apk
+
+      - name: Upload Manhastro APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: manhastro-debug-apk
+          path: manhastro/build/outputs/apk/debug/*.apk
+
+      - name: Upload Animes Online APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: animesonline-debug-apk
+          path: animesonline/build/outputs/apk/debug/*.apk

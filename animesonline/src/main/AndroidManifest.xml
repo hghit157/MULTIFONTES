@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Animes Online — extensão de UMA SÓ fonte para Komikku / Mihon / Tachiyomi.
+     Fonte de ANIME só para listagem (sem vídeo): "obra" = anime,
+     "capítulos" = episódios; getPageList devolve lista vazia e o episódio
+     abre no WebView (ver AnimesOnline.kt).
+     Modelo das extensões oficiais (Keiyoushi): a classe da fonte é o ponto
+     de entrada (tachiyomi.extension.class), sem factory. O Komikku carrega-a
+     assim: ChildFirstPathClassLoader -> Class.forName(class) -> newInstance()
+     -> como é um Source, usa-a diretamente (ver BUILD.md, comparação 1.6.5).
+     O uses-feature é OBRIGATÓRIO: sem ele o ExtensionLoader.isPackageAnExtension
+     devolve false e o Komikku nem reconhece o pacote como extensão. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="tachiyomi.extension" />
+    <application
+        android:label="MultiFontes: Animes Online"
+        android:allowBackup="false"
+        android:extractNativeLibs="false">
+        <meta-data
+            android:name="tachiyomix.name"
+            android:value="Animes Online" />
+        <meta-data
+            android:name="tachiyomi.extension.class"
+            android:value="eu.kanade.tachiyomi.extension.pt.multifontes.animesonline.AnimesOnline" />
+        <meta-data
+            android:name="tachiyomi.extension.nsfw"
+            android:value="0" />
+        <meta-data
+            android:name="tachiyomix.extensionLib"
+            android:value="1.6" />
+    </application>
+</manifest>

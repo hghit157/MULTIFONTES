@@ -81,6 +81,12 @@ import java.util.Locale
 import java.util.TimeZone
 
 class AnimesOnline : HttpSource() {
+    // Id fixo = o que o Komikku calcula (generateId: MD5 de
+    // "animes online/pt-BR1", primeiros 8 bytes big-endian, sem o bit de
+    // sinal). Fixo aqui para o index.pb do repositório bater sempre com
+    // o id em tempo de execução — ids errados no índice fazem a loja
+    // mostrar a fonte como não instalada mesmo com a APK instalada.
+    override val id = 4343762178819753830L
     override val name = "Animes Online"
     override val baseUrl = "https://animesonline.io"
     override val lang = "pt-BR"

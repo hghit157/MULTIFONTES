@@ -62,6 +62,11 @@ import java.util.Locale
 import java.util.TimeZone
 
 class MangaFlix : HttpSource() {
+    // Id igual ao da extensão oficial do Keiyoushi (6813136769153267900):
+    // sem isto o Komikku calcula outro id (generateId) e as obras já na
+    // biblioteca/histórico com a fonte oficial dão "Fonte não instalada".
+    // Verificado no index.pb oficial em 13/12/2026.
+    override val id = 6813136769153267900L
     override val name = "MangaFlix"
     override val baseUrl = "https://mangaflix.net"
     override val lang = "pt-BR"

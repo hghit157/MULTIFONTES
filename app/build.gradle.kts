@@ -21,8 +21,10 @@ android {
     // Assinatura FIXA: cada build do GitHub Actions gerava um debug.keystore
     // novo (runner efêmero) e a APK saía com certificado diferente — o
     // Android/Komikku recusava atualizar (assinatura diferente) e a fonte
-    // nova "não aparecia". O keystore está em debug.keystore.b64 (base64,
-    // repositório privado) e o workflow o decodifica antes do build.
+    // nova "não aparecia". O keystore está em debug.keystore.b64 (base64)
+    // e o workflow o decodifica antes do build. Atenção: o repositório
+    // ficou PÚBLICO em 13/12/2026, por isso esta chave também é pública —
+    // é só uma chave de debug, sem identidade real.
     signingConfigs {
         // O AGP já cria um SigningConfig "debug" — só reconfigura ele.
         getByName("debug") {
@@ -44,9 +46,10 @@ android {
         minSdk = 26
         targetSdk = 34
         // Versionamento da extensão (mudar a cada lançamento):
-        // versionCode 3, versionName "1.6.3" (lib 1.6 + ext 3: + Animes Online)
-        versionCode = 3
-        versionName = "1.6.3"
+        // versionCode 4, versionName "1.6.4" (lib 1.6 + ext 4: ids das
+        // fontes fixos, iguais aos do Keiyoushi — ver BUILD.md)
+        versionCode = 4
+        versionName = "1.6.4"
     }
 
     compileOptions {

@@ -77,6 +77,10 @@ import java.util.Locale
 import java.util.TimeZone
 
 class Manhastro : HttpSource() {
+    // Id igual ao da extensão oficial do Keiyoushi (5123733616022476906),
+    // pelo mesmo motivo do MangaFlix: sem isto as obras já guardadas com
+    // a fonte oficial dão "Fonte não instalada".
+    override val id = 5123733616022476906L
     override val name = "Manhastro"
     override val baseUrl = "https://manhastro.net"
     override val lang = "pt-BR"

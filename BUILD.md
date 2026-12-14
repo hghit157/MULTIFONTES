@@ -372,3 +372,200 @@ na altura era quase de certeza a extensão oficial, que ainda estava
 instalada). Correção na 1.6.5: a linha foi adicionada ao
 `AndroidManifest.xml`. Não é preciso um app por fonte — um só app
 com a factory chega, desde que o manifesto declare o uses-feature.
+
+## Comparação com a extensão oficial (13/12/2026, v1.6.5) — o que impede o carregamento
+
+Comparação byte a byte da nossa APK 1.6.5 (`multifontes-165.apk`) com a
+extensão oficial do MangaFlix 1.6.2 (`Tachiyomi__Manga_Flix_1.6.2_7_2s5k.apk`),
+mais desmontagem do `ExtensionLoader` do Komikku 1.14.2 (androguard).
+Tudo observado, nada inventado.
+
+### Manifesto — diferenças (nossa 1.6.5 vs. oficial 1.6.2)
+
+| Item | Nossa 1.6.5 | Oficial 1.6.2 | Bloqueia o carregamento? |
+|---|---|---|---|
+| package | `...pt.multifontes` | `...pt.mangaflix` | Não (só tem de ser único) |
+| versionCode / versionName | 5 / 1.6.5 | 106002 / 1.6.2 | Não (só serve para update) |
+| compileSdk / targetSdk | 34 / 34 | 37 / 37 | Não (o loader não lê) |
+| `<uses-feature android:name="tachiyomi.extension" />` | presente | presente | **Sim, se faltar** (corrigido na 1.6.5) |
+| `android:debuggable` | true | ausente (false) | Não (o loader não lê) |
+| `android:allowBackup` | ausente | false | Não |
+| `android:icon` | ausente | presente | Não (cosmético) |
+| `android:label` | "MultiFontes" | "Tachiyomi: Manga Flix" | Não |
+| meta `tachiyomi.extension` = 1.6 | presente | **ausente** | Não (nenhum caminho do loader lê esta chave) |
+| meta `tachiyomi.extension.lang` = pt-BR | presente | **ausente** | Não (a lang vem da fonte em runtime) |
+| meta `tachiyomix.name` | ausente | "Manga Flix" | Não (cosmético; o nome da loja vem do index.pb) |
+| meta `tachiyomi.extension.class` | `...multifontes.MultiFontesFactory` | `keiyoushi.source.Generated` | Não — ver abaixo |
+| meta `tachiyomi.extension.nsfw` | 0 | 1 | Não (só filtro de conteúdo) |
+| meta `tachiyomix.contentWarning` | ausente | 1 | Não |
+| meta `tachiyomix.extensionLib` | 1.6 | 1.6 | Igual |
+| Assinatura | só v2 | só v2 | Não (mesmo esquema) |
+| Ficheiros dex | 3 (classes, classes2, classes3) | 1 | Não (PathClassLoader lê multi-dex) |
+| Recursos (res/) | nenhuns | ícones PNG | Não |
+
+### Modelo factory vs. fonte — o loader aceita os dois
+
+Desmontagem de `ExtensionLoader.loadExtension` (Komikku 1.14.2):
+1. Verifica a confiança ANTES de carregar (ver abaixo).
+2. Cria um `ChildFirstPathClassLoader` com o caminho da APK.
+3. Lê o meta `tachiyomi.extension.class` e faz
+   `Class.forName(nome, true, classLoader)` + `getDeclaredConstructor()` +
+   `newInstance()`.
+4. `instance-of Source` → usa a instância diretamente como fonte única.
+5. `instance-of SourceFactory` → `check-cast` + `createSources()`.
+6. Erro em qualquer passo → log "Extension load error: " e
+   `LoadResult$Error` (a extensão some sem mensagem visível).
+
+A oficial usa o modelo 4: `Generated` estende `HttpSource` e NÃO
+implementa `SourceFactory` — a classe é a própria fonte. A nossa 1.6.5
+usa o modelo 5: `MultiFontesFactory` (estende `Object`, implementa
+`SourceFactory`) devolve `listOf(MangaFlix(), Manhastro(), AnimesOnline())`.
+Os dois são suportados pelo loader — a factory, por si só, NÃO é a causa.
+
+Outros caminhos verificados: `isPackageAnExtension` só olha
+`reqFeatures` (uses-feature); `getExtensionInfoFromPkgName` só verifica
+o ficheiro `.ext` privado ou o pacote instalado, sempre via
+`isPackageAnExtension`; o construtor de `ExtensionInfo` só guarda
+`packageInfo` + `isShared` (não lê meta-dados).
+
+### Causa provável mais barata que separar os apps: a CONFIANÇA
+
+`TrustExtension.isTrusted` (Komikku 1.14.2) devolve confiável só se:
+(a) a assinatura da APK instalada (SHA-256 do certificado, hex
+minúsculo) estiver na lista de fingerprints de um repositório conhecido,
+OU (b) o package estiver no conjunto `trusted_extensions` das
+preferências do usuário (o diálogo "confiar nesta extensão", aceite
+uma vez). Se não for confiável, `loadExtension` devolve
+`LoadResult$Untrusted` SEM carregar as fontes — a extensão aparece na
+lista, atualiza na loja, mas as fontes nunca registam. É exatamente o
+sintoma da 1.6.5 ("atualiza mas não funciona").
+
+O nosso `repo.json` tem o fingerprint certo (85ea…, igual ao da APK),
+por isso a confiança automática devia funcionar — MAS o package
+`...multifontes` passou por 3 assinaturas diferentes (1.6.1–1.6.3,
+chaves efémeras) antes da chave fixa, e o usuário nunca aceitou
+explicitamente o diálogo de confiança. Um estado "não confiável"
+guardado pode persistir. Isto NÃO se corrige com código: no celular,
+desinstalar a extensão por completo, remover e voltar a adicionar o
+repositório, instalar de novo a partir da loja, aceitar o aviso de
+confiança se aparecer, forçar a paragem do Komikku e reabrir.
+
+A separação por app ajuda aqui por outra via: cada fonte ganha um
+package NOVO, sem histórico de assinaturas nem estado de confiança
+antigo — a avaliação de confiança começa do zero para cada uma.
+
+### O que NÃO explica a falha (descartado pela desmontagem)
+
+- A factory: o loader tem o ramo `SourceFactory` explícito.
+- `targetSdk` 34 vs 37, `debuggable=true`, falta de ícone, `allowBackup`,
+  meta-dados extra (`tachiyomi.extension`, `tachiyomi.extension.lang`),
+  `versionCode` 5 vs 106002, 3 ficheiros dex vs 1: nenhum destes é lido
+  por nenhum caminho do loader.
+- Os ids das fontes: já estavam certos na 1.6.5 (verificados no dex e
+  no index.pb ao vivo).
+
+## Um app por fonte (13/12/2026, v1.6.5)
+
+Plano B pedido pelo Malavia às 22:00 ("será que teria que criar um app
+só pra ele?"): 3 módulos separados, cada um com uma fonte, no modelo
+das extensões oficiais — a classe da fonte é o ponto de entrada, sem
+factory. O teste da 1.6.5 multi-fonte falhou às 22:21 ("atualiza mas
+não funciona") e ele pediu para desistir por agora; a separação foi
+feita sem ele precisar testar nada.
+
+### Módulos e packages (novos — NÃO são os das oficiais)
+
+| Módulo | Package | Fonte (classe) | APK |
+|---|---|---|---|
+| `:mangaflix` | `eu.kanade.tachiyomi.extension.pt.multifontes.mangaflix` | `MangaFlix` | `mangaflix-v1.6.5.apk` |
+| `:manhastro` | `eu.kanade.tachiyomi.extension.pt.multifontes.manhastro` | `Manhastro` | `manhastro-v1.6.5.apk` |
+| `:animesonline` | `eu.kanade.tachiyomi.extension.pt.multifontes.animesonline` | `AnimesOnline` | `animesonline-v1.6.5.apk` |
+
+Os packages NÃO reutilizam os das extensões oficiais (ex.:
+`eu.kanade.tachiyomi.extension.pt.mangaflix`) para não conflitar com
+elas se estiverem instaladas no mesmo celular. O módulo `:app` antigo
+(3 fontes numa APK só, `MultiFontesFactory`) foi REMOVIDO — está no
+histórico do git (último estado na 1.6.5, commit 06a4e60).
+
+### O que mudou em cada ficheiro
+
+- `settings.gradle.kts`: `include(":app")` → `include(":mangaflix",
+  ":manhastro", ":animesonline")`.
+- `build.gradle.kts` (raiz): só o comentário (módulos novos).
+- `mangaflix/`, `manhastro/`, `animesonline/` (novos): cada um com
+  `build.gradle.kts` (namespace/applicationId próprios, versionCode 5,
+  versionName "1.6.5", mesma assinatura fixa via `getByName("debug")`
+  com `../debug.keystore`, mesmas dependências compileOnly),
+  `src/main/AndroidManifest.xml` (uses-feature + meta-dados no modelo
+  oficial: `tachiyomix.name`, `tachiyomi.extension.class` = a classe da
+  fonte, `tachiyomi.extension.nsfw` = 0, `tachiyomix.extensionLib` = 1.6;
+  sem `tachiyomi.extension` nem `tachiyomi.extension.lang`, como a
+  oficial) e `src/main/kotlin/.../<fonte>/` com a fonte + DTO (código
+  igual ao da 1.6.5, só o `package` mudou + nota no cabeçalho).
+- `app/` (removido): `AndroidManifest.xml`, `build.gradle.kts`,
+  `MultiFontesFactory.kt` e as 6 fontes/DTOs (movidos para os módulos).
+- `.github/workflows/build-apk.yml`: compila os 3 módulos
+  (`gradle :mangaflix:assembleDebug :manhastro:assembleDebug
+  :animesonline:assembleDebug`) e sobe 3 artefactos
+  (`mangaflix-debug-apk`, `manhastro-debug-apk`,
+  `animesonline-debug-apk`). Inclui o passo "Restore fixed debug
+  keystore" (`base64 -d debug.keystore.b64 > debug.keystore`) — a cópia
+  local do workflow NÃO o tinha (o passo só existia no GitHub, commit
+  eaf0302, editado pela web); sem ele as APKs sairiam com chave nova.
+- `scripts/build-repo.py`: gera o `index.pb` com 3 extensões (uma por
+  APK), cada uma com o seu package, APK, versionCode 5 / versionName
+  1.6.5 e a sua fonte (id fixo, verificado). Uso novo:
+  `python3 scripts/build-repo.py --apk-dir <pasta com as 3 APKs>`.
+  O `repo.json` não mudou (mesmo nome MultiFontes, mesmo fingerprint —
+  as 3 APKs usam a mesma chave fixa).
+- `scripts/build.sh`: compila os 3 módulos.
+- `README.md`: estrutura, build e repositório atualizados para os 3
+  módulos; secção de confiança adicionada.
+
+### Versionamento
+
+Cada módulo tem versionCode 5 / versionName "1.6.5" (lib 1.6 + revisão
+5 — continuação da 1.6.5 multi-fonte). Daqui em diante cada módulo
+sobe sozinho. O id da fonte em tempo de execução NÃO depende disto:
+está fixo em código (MangaFlix 6813136769153267900, Manhastro
+5123733616022476906, Animes Online 4343762178819753830).
+
+### Verificação feita aqui (13/12/2026), sem Android SDK
+
+1. `kotlinc 2.4.21` compilou cada módulo separadamente contra a
+   extensions-lib 1.6 real (AAR do JitPack), android-stub, OkHttp 4.12.0
+   e kotlinx-serialization-json 1.11.0, com o plugin de serialização —
+   **zero erros nos 3 módulos** (saídas em
+   `~/workspace/.compile-check/out-mangaflix/`, `out-manhastro/`,
+   `out-animesonline/`). `javap` confirma: cada classe de entrada é
+   `public final class ... extends HttpSource` com construtor público
+   sem argumentos e `getId()`/`getName()`/`getBaseUrl()`/`getLang()` —
+   exatamente o que o loader do Komikku instancia.
+2. `scripts/build-repo.py` gera um `index.pb` válido com as 3 extensões
+   (verificado por descodificação: nomes, packages, URLs das APKs,
+   versionCode 5 / versionName 1.6.5, lib 1.6, rating 2, ids fixos
+   certos). O ficheiro gerado foi para `/tmp/index-3ext.pb` — o
+   `repo/index.pb` publicado (1.6.5 multi-fonte) NÃO foi tocado.
+3. Workflow YAML válido (PyYAML); os 3 manifestos são XML válido com
+   uses-feature e a classe certa.
+4. **O build Gradle completo NÃO correu aqui** (sem Android SDK — o
+   download continua bloqueado neste ambiente, como antes). O primeiro
+   build real é no GitHub Actions, depois do push.
+
+### Falta (depois do push)
+
+1. Subir os ficheiros (módulos novos + `settings.gradle.kts` +
+   `build.gradle.kts` + workflow + `build-repo.py` + `build.sh` +
+   README.md + BUILD.md) e apagar o módulo `:app` no GitHub.
+2. Esperar o Actions gerar os 3 artefactos e baixar as 3 APKs.
+3. Verificar cada APK (manifesto com uses-feature, assinatura da chave
+   fixa, id da fonte no dex) e gerar o `repo/` novo com
+   `python3 scripts/build-repo.py --apk-dir <pasta>`; subir as 3 APKs +
+   o `index.pb` novo para `repo/` (a APK antiga `multifontes-v1.6.5.apk`
+   pode ficar ou ser apagada — o índice novo já não aponta para ela).
+4. No celular: **desinstalar o MultiFontes antigo** (package
+   `...pt.multifontes`) e instalar as 3 extensões novas a partir da
+   loja do repositório; aceitar o aviso de confiança se aparecer;
+   forçar a paragem do Komikku. Testar cada fonte: MangaFlix (buscar
+   Martial Peak), Manhastro (buscar The Gamer, 515 caps), Animes Online
+   (buscar Frieren, 28 eps; toque longo → "Abrir no WebView").

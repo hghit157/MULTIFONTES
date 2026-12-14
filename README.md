@@ -1,6 +1,6 @@
-# MultiFontes — extensão de mangá e anime (pt-BR) — MangaFlix + Manhastro + Animes Online
+# MultiFontes — extensões de mangá e anime (pt-BR) — MangaFlix + Manhastro + Animes Online
 
-Extensão para **Komikku** (também compatível com Mihon / Tachiyomi) com
+Extensões para **Komikku** (também compatível com Mihon / Tachiyomi) com
 as fontes que cobrem o que você mais lê, segundo o seu backup do Komikku de
 27/09/2026 (165 obras na lista “lendo”, 22.772 capítulos): **MangaFlix —
 58 obras, 6.794 capítulos (35,2% da lista lendo), 43 títulos só nela** e
@@ -9,23 +9,14 @@ Além disso, **Animes Online** — fonte de anime só de listagem (sem
 reprodução de vídeo): mostra a capa e os episódios, e o vídeo assiste-se
 no WebView do Komikku, na página do episódio no site.
 
-> ✅ **APK gerada e testada:** o build passou no GitHub Actions em
-> 13/12/2026 (execução #6, commit 44f04ee) e a APK `multifontes-debug.apk`
-> (942 KB) foi instalada no celular e confirmada a funcionar — o
-> MangaFlix aparece em **Navegar → Extensões** no Komikku 1.14.2
-> (precisou de forçar paragem do Komikku para aparecer na primeira vez).
-> O código Kotlin do MangaFlix **compila** (verificado com kotlinc 2.4.21)
-> e os DTOs descodificam payloads reais da API. **Manhastro foi migrado
-> para a lib 1.6 em 13/12/2026** (versão 1.6.2): endpoints verificados ao
-> vivo, código compila e DTOs descodificam payloads reais — **falta gerar
-> a nova APK e testar no celular**. **Animes Online foi implementado em
-> 13/12/2026** (versão 1.6.3): endpoints da API REST do WordPress
-> verificados ao vivo, código compila e DTOs descodificam payloads reais
-> — **falta gerar a APK 1.6.3 e testar no celular**. Os sites mudam com
-> frequência — uma fonte pode parar de funcionar do dia para a noite.
-> O projeto **não baixa nem distribui nenhum capítulo ou imagem**: o código
-> só busca o conteúdo no site, em tempo de execução, quando você abre a
-> obra no leitor.
+> **Um app por fonte (13/12/2026, v1.6.5):** cada fonte é uma extensão
+> sozinha — `mangaflix`, `manhastro` e `animesonline` — no modelo das
+> extensões oficiais (a classe da fonte é o ponto de entrada, sem
+> factory). Antes as 3 fontes vinham numa APK só (`:app`, com
+> `MultiFontesFactory`); essa APK atualizava no Komikku mas as fontes
+> não funcionavam, e o usuário pediu para desistir dela. O código das
+> fontes **não mudou** — só o package e o manifesto de cada uma. Ver
+> [BUILD.md](BUILD.md) ("Um app por fonte" e "Comparação com a oficial").
 
 ## MangaFlix — o que funciona (verificado ao vivo, 13/12/2026)
 
@@ -139,22 +130,36 @@ Toons e MangaFire) estavam escritas para a API antiga
 estão intactos em `disabled-sources/`, à espera de migração. Estado de
 cada uma (inspecção de 13/12/2026) em [BUILD.md](BUILD.md). Para reativar
 uma: migrar a classe para `HttpSource` com os métodos suspend (ver
-`MangaFlix.kt` como exemplo), movê-la de volta para `app/src/main/...` e
-registá-la em `MultiFontesFactory`.
+`mangaflix/src/main/kotlin/.../MangaFlix.kt` como exemplo) e criar um
+módulo próprio para ela (mesmo modelo dos 3 atuais).
 
 ## Como compilar e instalar (quando estiver pronta)
 
 1. Instale o **JDK 17** e o **Android SDK** (ver `scripts/build.sh`).
-2. Na pasta do projeto: `./gradlew :app:assembleDebug`
-3. A APK fica em `app/build/outputs/apk/debug/`.
-4. No celular, abra a APK para instalar (permita “instalar apps
+2. Na pasta do projeto: `./gradlew :mangaflix:assembleDebug :manhastro:assembleDebug :animesonline:assembleDebug`
+3. As APKs ficam em `mangaflix/build/outputs/apk/debug/`,
+   `manhastro/build/outputs/apk/debug/` e
+   `animesonline/build/outputs/apk/debug/`.
+4. No celular, abra cada APK para instalar (permita “instalar apps
    desconhecidos” quando o Android pedir).
 5. No Komikku: **Navegar → Extensões** — as fontes aparecem como
-   “MangaFlix”, “Manhastro” e “Animes Online” (dentro do pacote MultiFontes).
+   “MangaFlix”, “Manhastro” e “Animes Online” (cada uma é um app
+   separado agora).
 6. Toque na fonte, procure a obra (ex.: `Martial Peak` no MangaFlix,
    `The Gamer` no Manhastro, `Frieren` no Animes Online) e adicione à biblioteca. Teste: abrir a obra
    (detalhes + lista de capítulos), abrir um capítulo (páginas), e
    atualizar a biblioteca. No Animes Online o teste é outro: abrir o anime (capa, sinopse, 28 episódios no Frieren) e, com toque longo num episódio, **"Abrir no WebView"** para assistir no site — `getPageList` devolve lista vazia de propósito, não há vídeo na extensão.
+
+**Se uma fonte não aparecer / disser "fonte não instalada":** a causa
+mais provável é a **confiança** — o Komikku só carrega a extensão se a
+assinatura da APK bater com a `signingKeyFingerprint` do repositório
+de onde ela veio, ou se o usuário a marcou como confiável. As APKs
+1.6.1–1.6.3 foram assinadas com chaves diferentes a cada build, e o
+pacote antigo pode ter ficado marcado como não confiável. Nessa altura:
+desinstale a extensão por completo, remova e volte a adicionar o
+repositório, instale de novo a partir da loja e aceite o aviso de
+confiança se aparecer; force a paragem do Komikku e volte a abrir.
+Detalhes em [BUILD.md](BUILD.md) ("Comparação com a oficial").
 
 ## Repositório de extensões (para o Komikku reconhecer a extensão)
 
@@ -168,7 +173,8 @@ Os ficheiros estão em `repo/` e são gerados por `scripts/build-repo.py`:
 `repo.json` (aponta para o `index.pb` e traz a impressão digital da
 chave fixa), `index.pb` (índice protobuf com gzip, mesmo formato do
 Keiyoushi, decodificado do `index.pb` oficial em 13/12/2026),
-`icon.png` e `multifontes-v1.6.3.apk`.
+`icon.png` e as 3 APKs (`mangaflix-v1.6.5.apk`,
+`manhastro-v1.6.5.apk`, `animesonline-v1.6.5.apk`).
 
 Para usar, o repositório tem de estar **público** no GitHub (o Komikku
 não consegue ler ficheiros de um repositório privado). Depois, no
@@ -187,6 +193,12 @@ ao manifesto — sem ele o Komikku nem reconhece o pacote como extensão
 (a APK instalava no celular mas não carregava no app). Detalhes em
 BUILD.md ("A extensão não carrega no Komikku").
 
+Versão 1.6.5 (um app por fonte): o módulo único `:app` foi substituído
+por 3 módulos (`:mangaflix`, `:manhastro`, `:animesonline`), cada um
+com o seu package, manifesto e APK — modelo das extensões oficiais.
+O repositório lista as 3 extensões separadas no `index.pb`. Detalhes
+em BUILD.md ("Um app por fonte" e "Comparação com a oficial").
+
 Atenção: se o `MULTIFONTES` for tornado público, o ficheiro
 `debug.keystore.b64` (a chave de assinatura) fica público também. O
 risco é baixo (chave de debug, sem identidade real), mas o ideal é
@@ -200,16 +212,30 @@ manter a chave no privado. Regenerar depois de trocar a URL base:
 manga-extensao-komikku/
 ├── README.md / BUILD.md          — este ficheiro e o relatório de build
 ├── settings.gradle.kts / build.gradle.kts
-├── app/build.gradle.kts          — módulo da extensão (lib 1.6, SDK 34, Kotlin 2.4.21)
-├── app/src/main/AndroidManifest.xml
-├── app/src/main/kotlin/.../multifontes/
-│   ├── MultiFontesFactory.kt     — regista MangaFlix + Manhastro + Animes Online
-│   ├── MangaFlix.kt / MangaFlixDto.kt   — fonte MangaFlix (API oficial, lib 1.6)
-│   ├── Manhastro.kt / ManhastroDto.kt   — fonte Manhastro (API própria, lib 1.6)
-│   └── AnimesOnline.kt / AnimesOnlineDto.kt — fonte Animes Online (REST do WordPress, só listagem, lib 1.6)
+├── debug.keystore.b64            — chave fixa de assinatura (base64; pública, só debug)
+├── mangaflix/                    — extensão MangaFlix (1 fonte)
+│   ├── build.gradle.kts          — lib 1.6, SDK 34, Kotlin 2.4.21, v1.6.5 (code 5)
+│   ├── src/main/AndroidManifest.xml
+│   └── src/main/kotlin/.../multifontes/mangaflix/
+│       └── MangaFlix.kt / MangaFlixDto.kt
+├── manhastro/                    — extensão Manhastro (1 fonte)
+│   ├── build.gradle.kts          — lib 1.6, SDK 34, Kotlin 2.4.21, v1.6.5 (code 5)
+│   ├── src/main/AndroidManifest.xml
+│   └── src/main/kotlin/.../multifontes/manhastro/
+│       └── Manhastro.kt / ManhastroDto.kt
+├── animesonline/                 — extensão Animes Online (1 fonte, só listagem)
+│   ├── build.gradle.kts          — lib 1.6, SDK 34, Kotlin 2.4.21, v1.6.5 (code 5)
+│   ├── src/main/AndroidManifest.xml
+│   └── src/main/kotlin/.../multifontes/animesonline/
+│       └── AnimesOnline.kt / AnimesOnlineDto.kt
 ├── disabled-sources/             — as outras 7 fontes + helpers do modelo antigo
-└── scripts/build.sh              — instala JDK/SDK e compila
+├── repo/                         — ficheiros do repositório do Komikku (gerados)
+└── scripts/build.sh / scripts/build-repo.py
 ```
+
+O módulo `:app` antigo (3 fontes numa APK só, `MultiFontesFactory`)
+foi removido na 1.6.5 (um app por fonte); está no histórico do git
+(último estado: commit 06a4e60).
 
 ## Aviso
 
@@ -218,11 +244,11 @@ do que já está publicado neles. Se uma fonte pedir login ou assinatura
 (VIP), use a sua conta — o projeto não contorna logins nem paywalls, e
 não inclui credenciais de ninguém.
 
-## Gerar a APK pelo GitHub Actions (sem PC)
+## Gerar as APKs pelo GitHub Actions (sem PC)
 
 O build local falha neste ambiente porque o download do Android SDK trava. O caminho pronto é o GitHub Actions:
 
 1. Crie um repositório no GitHub (pode ser privado) e suba o conteúdo desta pasta — o arquivo `.github/workflows/build-apk.yml` já está incluído.
 2. Ao subir (ou em Actions → Build APK → Run workflow), o GitHub compila com JDK 17 + Android SDK + Gradle 8.14.
-3. Quando terminar, baixe a APK em Actions → última execução → Artifacts → `multifontes-debug-apk`.
-4. Instale a APK no celular e, no Komikku, vá em Navegar → Extensões → MultiFontes → MangaFlix, Manhastro ou Animes Online.
+3. Quando terminar, baixe as APKs em Actions → última execução → Artifacts → `mangaflix-debug-apk`, `manhastro-debug-apk` e `animesonline-debug-apk`.
+4. Instale as APKs no celular e, no Komikku, vá em Navegar → Extensões → MangaFlix, Manhastro ou Animes Online.

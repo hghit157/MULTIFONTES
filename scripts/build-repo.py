@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Gera os ficheiros do repositório de extensões do MultiFontes para o Komikku.
 
+Um app por fonte (13/12/2026, v1.6.5): o repositório lista 3 extensões —
+MangaFlix, Manhastro e Animes Online — cada uma com a sua APK e o seu
+package. Antes (até à 1.6.5) era uma só extensão com as 3 fontes numa APK.
+
 Formato decodificado do repositório Keiyoushi (13/12/2026, a partir do
 repo.json e do index.pb oficiais):
 - repo.json: {"index_v2": "<base>/index.pb", "meta": {"name", "website",
@@ -23,15 +27,14 @@ NUNCA inventar ids (a 1.6.3 usou FNV-1a e a loja mostrava as fontes como
 não instaladas mesmo com a APK instalada).
 
 Uso:
-    python3 scripts/build-repo.py [--base-url URL] [--apk PATH]
-Saída em repo/: repo.json, index.pb, icon.png, multifontes-v1.6.3.apk
+    python3 scripts/build-repo.py [--base-url URL] [--apk-dir DIR]
+Saída em repo/: repo.json, index.pb, icon.png e as 3 APKs.
 """
 import argparse
 import gzip
 import hashlib
 import json
 import shutil
-import struct
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -39,18 +42,42 @@ REPO_DIR = HERE / "repo"
 
 NAME = "MultiFontes"
 SHORT_NAME = "MF"
-PKG = "eu.kanade.tachiyomi.extension.pt.multifontes"
-VERSION_NAME = "1.6.5"
-VERSION_CODE = 5
 LIB_VERSION = "1.6"
 # SHA-256 do certificado da keystore fixa (debug.keystore.b64), sem ':'.
+# As 3 APKs são assinadas com a mesma chave, por isso o fingerprint é um só.
 FINGERPRINT = "85ea1cafe66cc26e8b10b5224b5386a93d47b82cf35c5a97f56e5b153b85e93d"
 WEBSITE = "https://github.com/hghit157/MULTIFONTES"
-# (nome, lang, baseUrl, id em tempo de execução)
-SOURCES = [
-    ("MangaFlix", "pt-BR", "https://mangaflix.net", 6813136769153267900),
-    ("Manhastro", "pt-BR", "https://manhastro.net", 5123733616022476906),
-    ("Animes Online", "pt-BR", "https://animesonline.io", 4343762178819753830),
+
+# (nome da extensão, package, ficheiro da APK, versionName, versionCode,
+#  [(nome da fonte, lang, baseUrl, id em tempo de execução)])
+# Packages próprios: NÃO são os das extensões oficiais do Keiyoushi
+# (ex.: eu.kanade.tachiyomi.extension.pt.mangaflix) para não conflitar
+# com elas se estiverem instaladas no mesmo celular.
+EXTENSIONS = [
+    (
+        "Manga Flix",
+        "eu.kanade.tachiyomi.extension.pt.multifontes.mangaflix",
+        "mangaflix-v1.6.5.apk",
+        "1.6.5",
+        5,
+        [("MangaFlix", "pt-BR", "https://mangaflix.net", 6813136769153267900)],
+    ),
+    (
+        "Manhastro",
+        "eu.kanade.tachiyomi.extension.pt.multifontes.manhastro",
+        "manhastro-v1.6.5.apk",
+        "1.6.5",
+        5,
+        [("Manhastro", "pt-BR", "https://manhastro.net", 5123733616022476906)],
+    ),
+    (
+        "Animes Online",
+        "eu.kanade.tachiyomi.extension.pt.multifontes.animesonline",
+        "animesonline-v1.6.5.apk",
+        "1.6.5",
+        5,
+        [("Animes Online", "pt-BR", "https://animesonline.io", 4343762178819753830)],
+    ),
 ]
 
 
@@ -79,26 +106,27 @@ def field_str(num: int, value: str) -> bytes:
 
 
 def build_index_pb(base_url: str) -> bytes:
-    apk_url = f"{base_url}/multifontes-v1.6.5.apk"
     icon_url = f"{base_url}/icon.png"
 
-    ext = bytearray()
-    ext += field_str(1, NAME)
-    ext += field_str(2, PKG)
-    artifacts = field_str(1, apk_url) + field_str(2, icon_url)
-    ext += field_bytes(3, artifacts)
-    ext += field_str(4, LIB_VERSION)
-    ext += field_varint(5, VERSION_CODE)
-    ext += field_str(6, VERSION_NAME)
-    ext += field_varint(7, 2)  # como o MangaFlix (sem +18)
-    for name, lang, base, source_id in SOURCES:
-        src = field_varint(1, source_id)
-        src += field_str(2, name)
-        src += field_str(3, lang)
-        src += field_str(4, base)
-        ext += field_bytes(8, src)
+    wrapper = bytearray()
+    for name, pkg, apk_file, version_name, version_code, sources in EXTENSIONS:
+        ext = bytearray()
+        ext += field_str(1, name)
+        ext += field_str(2, pkg)
+        artifacts = field_str(1, f"{base_url}/{apk_file}") + field_str(2, icon_url)
+        ext += field_bytes(3, artifacts)
+        ext += field_str(4, LIB_VERSION)
+        ext += field_varint(5, version_code)
+        ext += field_str(6, version_name)
+        ext += field_varint(7, 2)  # como o MangaFlix (sem +18)
+        for src_name, lang, base, source_id in sources:
+            src = field_varint(1, source_id)
+            src += field_str(2, src_name)
+            src += field_str(3, lang)
+            src += field_str(4, base)
+            ext += field_bytes(8, src)
+        wrapper += field_bytes(1, bytes(ext))
 
-    wrapper = field_bytes(1, bytes(ext))
     contact = field_str(1, WEBSITE)
     index = bytearray()
     index += field_str(1, NAME)
@@ -106,7 +134,7 @@ def build_index_pb(base_url: str) -> bytes:
     index += field_str(3, FINGERPRINT)
     index += field_bytes(4, contact)
     index += field_str(5, icon_url)
-    index += field_bytes(101, wrapper)
+    index += field_bytes(101, bytes(wrapper))
     return gzip.compress(bytes(index), compresslevel=9, mtime=0)
 
 
@@ -128,8 +156,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url",
                     default="https://raw.githubusercontent.com/hghit157/MULTIFONTES/main/repo")
-    ap.add_argument("--apk", default=str(Path.home() / "workspace" / "multifontes-debug.apk"))
+    ap.add_argument("--apk-dir",
+                    default=str(Path.home() / "workspace"),
+                    help="pasta com as 3 APKs (mangaflix-v1.6.5.apk, "
+                         "manhastro-v1.6.5.apk, animesonline-v1.6.5.apk)")
     args = ap.parse_args()
+    apk_dir = Path(args.apk_dir)
 
     REPO_DIR.mkdir(exist_ok=True)
     repo_json = {
@@ -143,10 +175,13 @@ def main() -> None:
     (REPO_DIR / "repo.json").write_text(json.dumps(repo_json, indent=2) + "\n", encoding="utf-8")
     (REPO_DIR / "index.pb").write_bytes(build_index_pb(args.base_url))
     build_icon(REPO_DIR / "icon.png")
-    shutil.copyfile(args.apk, REPO_DIR / "multifontes-v1.6.5.apk")
-    print("repo.json, index.pb, icon.png e multifontes-v1.6.5.apk em", REPO_DIR)
+    for _name, _pkg, apk_file, _vn, _vc, _sources in EXTENSIONS:
+        src = apk_dir / apk_file
+        shutil.copyfile(src, REPO_DIR / apk_file)
+        print(apk_file, "sha256:",
+              hashlib.sha256((REPO_DIR / apk_file).read_bytes()).hexdigest())
+    print("repo.json, index.pb, icon.png e as 3 APKs em", REPO_DIR)
     print("base:", args.base_url)
-    print("sha256 apk:", hashlib.sha256((REPO_DIR / "multifontes-v1.6.5.apk").read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":

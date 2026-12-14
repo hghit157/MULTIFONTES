@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build.sh — instala JDK 17 + Android SDK (se ainda não existirem) e compila
-# a extensão MultiFontes. Uso: ./scripts/build.sh
+# as 3 extensões (um app por fonte). Uso: ./scripts/build.sh
 # Requer internet. Não inclui credenciais nem conteúdo protegido.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -50,7 +50,10 @@ if [ ! -f "$ROOT/gradlew" ]; then
   chmod +x "$ROOT/gradlew"
 fi
 
-# 4) Compilar
+# 4) Compilar as 3 extensões (um app por fonte)
 cd "$ROOT"
-./gradlew :app:assembleDebug
-echo "APK em: $ROOT/app/build/outputs/apk/debug/"
+./gradlew :mangaflix:assembleDebug :manhastro:assembleDebug :animesonline:assembleDebug
+echo "APKs em:"
+echo "  $ROOT/mangaflix/build/outputs/apk/debug/"
+echo "  $ROOT/manhastro/build/outputs/apk/debug/"
+echo "  $ROOT/animesonline/build/outputs/apk/debug/"

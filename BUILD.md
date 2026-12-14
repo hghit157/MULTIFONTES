@@ -328,3 +328,47 @@ index.pb, 13/12/2026):
   repo.json/index.pb/APK. Se o MULTIFONTES for tornado público, o
   `debug.keystore.b64` fica público — preferir um repositório público
   separado só com `repo/`.
+
+## Ids das fontes (13/12/2026, v1.6.4) — a causa do "Fonte não instalada"
+
+Sintoma no celular: com a 1.6.3 instalada pelo repositório, as 3 fontes
+apareciam na lista mas só uma "instalava", e abrir obras do histórico
+dava "Fonte não instalada: MangaFlix (PT-BR)" (e Vegitoons, que nem está
+na extensão). Causa: ids errados.
+- O Komikku calcula o id de uma fonte em `HttpSource.generateId`:
+  MD5 de `nome.minúsculo + "/" + lang + versionId` (UTF-8), primeiros 8
+  bytes big-endian, sem o bit de sinal (confirmado por desmontagem do
+  dex do Komikku 1.14.2 com androguard, 13/12/2026).
+- Mas as extensões do Keiyoushi NÃO usam esse valor: o id é uma
+  constante gerada e embutida na classe (a constante 6813136769153267900
+  está no dex da extensão oficial MangaFlix 1.6.2). Os ids oficiais,
+  lidos do index.pb do Keiyoushi: MangaFlix 6813136769153267900,
+  Manhastro 5123733616022476906.
+- A 1.6.3 punha no index.pb ids FNV-1a inventados, que não batiam nem
+  com o generateId nem com os oficiais — por isso a loja marcava as
+  fontes como não instaladas mesmo com a APK instalada, e o histórico
+  (guardado com os ids oficiais) não achava a fonte.
+- Correção na 1.6.4: cada fonte fixa o id em código (`override val id`,
+  que compila — o `getId()` da lib não é final) e o index.pb usa os
+  mesmos valores:
+  - MangaFlix = 6813136769153267900 (oficial Keiyoushi)
+  - Manhastro = 5123733616022476906 (oficial Keiyoushi)
+  - Animes Online = 4343762178819753830 (= generateId de
+    "animes online/pt-BR1"; não há id oficial, não existe no Keiyoushi)
+- `scripts/build-repo.py` usa estes ids; nunca voltar a inventar ids.
+
+## A extensão não carrega no Komikku (13/12/2026, v1.6.5) — falta o uses-feature
+
+Sintoma: a APK 1.6.4 instalava no celular mas o Komikku não a usava
+("instala no Cell mas não é possível utilizar ele no app"); as fontes
+só apareciam na listagem do repositório, nunca como instaladas.
+Causa (desmontagem do dex do Komikku 1.14.2 com androguard):
+`ExtensionLoader.isPackageAnExtension` só aceita pacotes cujo
+`PackageInfo.reqFeatures` contenha "tachiyomi.extension" — e isso só
+vem de `<uses-feature android:name="tachiyomi.extension" />` no
+manifesto. A extensão oficial do MangaFlix tem essa linha; a nossa
+não tinha (nem na 1.6.1: o MangaFlix que o Malavia viu a funcionar
+na altura era quase de certeza a extensão oficial, que ainda estava
+instalada). Correção na 1.6.5: a linha foi adicionada ao
+`AndroidManifest.xml`. Não é preciso um app por fonte — um só app
+com a factory chega, desde que o manifesto declare o uses-feature.

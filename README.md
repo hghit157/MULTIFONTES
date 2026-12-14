@@ -177,6 +177,16 @@ Adicionar** e colar a URL do `index.pb`:
 
 `https://raw.githubusercontent.com/hghit157/MULTIFONTES/main/repo/index.pb`
 
+Versão 1.6.4: cada fonte fixa o seu id em código, igual ao da extensão
+oficial do Keiyoushi (MangaFlix e Manhastro), para as obras já guardadas
+na biblioteca/histórico continuarem a abrir e a loja mostrar as três
+como instaladas. Detalhes em BUILD.md ("Ids das fontes").
+
+Versão 1.6.5: adicionado `<uses-feature android:name="tachiyomi.extension" />`
+ao manifesto — sem ele o Komikku nem reconhece o pacote como extensão
+(a APK instalava no celular mas não carregava no app). Detalhes em
+BUILD.md ("A extensão não carrega no Komikku").
+
 Atenção: se o `MULTIFONTES` for tornado público, o ficheiro
 `debug.keystore.b64` (a chave de assinatura) fica público também. O
 risco é baixo (chave de debug, sem identidade real), mas o ideal é
